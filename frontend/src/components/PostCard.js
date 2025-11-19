@@ -7,6 +7,7 @@ const PostCard = ({ post, onUpdate }) => {
   const [showComments, setShowComments] = useState(false);
   const [comments, setComments] = useState([]);
   const [newComment, setNewComment] = useState('');
+  const [isLoading, setIsLoading] = useState(false);
 
   const handleLike = async () => {
     try {
@@ -20,12 +21,15 @@ const PostCard = ({ post, onUpdate }) => {
   };
 
   const handleShowComments = async () => {
-    if (!showComments) {
+    if (!showComments && comments.length === 0) {
+      setIsLoading(true);
       try {
         const response = await postsAPI.getComments(post.id);
         setComments(response.data);
       } catch (error) {
         console.error('Error al cargar comentarios:', error);
+      } finally {
+        setIsLoading(false);
       }
     }
     setShowComments(!showComments);
@@ -40,51 +44,88 @@ const PostCard = ({ post, onUpdate }) => {
         content: newComment,
         post_id: post.id
       });
+      
+      // Agregar el nuevo comentario a la lista
       setComments([...comments, response.data]);
       setNewComment('');
+      
+      // Actualizar el contador en el post principal
       if (onUpdate) onUpdate();
     } catch (error) {
       console.error('Error al agregar comentario:', error);
     }
   };
 
+  // Función para generar color del avatar basado en el username
+  const getAvatarColor = (username) => {
+    const colors = [
+      'linear-gradient(135deg, #667eea, #764ba2)',
+      'linear-gradient(135deg, #f093fb, #f5576c)',
+      'linear-gradient(135deg, #4facfe, #00f2fe)',
+      'linear-gradient(135deg, #43e97b, #38f9d7)',
+      'linear-gradient(135deg, #fa709a, #fee140)',
+      'linear-gradient(135deg, #a8edea, #fed6e3)'
+    ];
+    const index = username.length % colors.length;
+    return colors[index];
+  };
+
+  // Formatear fecha
+  const formatDate = (dateString) => {
+    const date = new Date(dateString);
+    const now = new Date();
+    const diffTime = Math.abs(now - date);
+    const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
+    
+    if (diffDays === 1) return 'Hoy';
+    if (diffDays === 2) return 'Ayer';
+    if (diffDays <= 7) return `Hace ${diffDays - 1} días`;
+    
+    return date.toLocaleDateString('es-ES', {
+      day: 'numeric',
+      month: 'short',
+      year: 'numeric'
+    });
+  };
+
   return (
-    <div className="bg-white rounded-lg shadow-md p-6 mb-4">
+    <div className="post-card">
       {/* Header del post */}
-      <div className="flex items-center mb-4">
-        <div className="w-10 h-10 bg-green-500 rounded-full flex items-center justify-center text-white font-bold">
+      <div className="post-header">
+        <div 
+          className="user-avatar"
+          style={{ background: getAvatarColor(post.author.username) }}
+        >
           {post.author.username.charAt(0).toUpperCase()}
         </div>
-        <div className="ml-3">
-          <h3 className="font-semibold">{post.author.username}</h3>
-          <p className="text-gray-500 text-sm">
-            {new Date(post.created_at).toLocaleDateString()}
-          </p>
+        <div className="user-info">
+          <h3>{post.author.username}</h3>
+          <p className="post-date">{formatDate(post.created_at)}</p>
         </div>
       </div>
 
       {/* Contenido del post */}
-      <p className="text-gray-800 mb-4 whitespace-pre-wrap">{post.content}</p>
+      <div className="post-content">
+        {post.content}
+      </div>
 
       {/* Stats y acciones */}
-      <div className="flex justify-between items-center text-sm text-gray-500 mb-3">
-        <span>{likeCount} likes</span>
-        <span>{post.comment_count} comentarios</span>
+      <div className="post-stats">
+        <span>{likeCount} {likeCount === 1 ? 'like' : 'likes'}</span>
+        <span>{post.comment_count} {post.comment_count === 1 ? 'comentario' : 'comentarios'}</span>
       </div>
 
       {/* Botones de acción */}
-      <div className="flex border-t border-b border-gray-200 py-2">
+      <div className="post-actions">
         <button
           onClick={handleLike}
-          className={`flex-1 flex items-center justify-center py-2 ${
-            isLiked ? 'text-red-500' : 'text-gray-500'
-          } hover:text-red-600`}
+          className={`action-btn ${isLiked ? 'liked' : ''}`}
         >
-          ❤️ {isLiked ? 'Liked' : 'Like'}
+          {isLiked ? '❤️ Me gusta' : '🤍 Me gusta'}
         </button>
         <button
           onClick={handleShowComments}
-          className="flex-1 flex items-center justify-center py-2 text-gray-500 hover:text-blue-600"
+          className="action-btn"
         >
           💬 Comentar
         </button>
@@ -92,8 +133,9 @@ const PostCard = ({ post, onUpdate }) => {
 
       {/* Sección de comentarios */}
       {showComments && (
-        <div className="mt-4">
-          <form onSubmit={handleAddComment} className="mb-4">
+        <div className="comments-section">
+          {/* Formulario de comentario */}
+          <form onSubmit={handleAddComment} className="comment-form">
             <textarea
               value={newComment}
               onChange={(e) => setNewComment(e.target.value)}
@@ -101,29 +143,49 @@ const PostCard = ({ post, onUpdate }) => {
               className="w-full p-3 border border-gray-300 rounded-lg resize-none focus:outline-none focus:ring-2 focus:ring-green-500"
               rows="3"
             />
-            <button
-              type="submit"
-              className="mt-2 bg-green-600 text-white px-4 py-2 rounded-lg hover:bg-green-700 focus:outline-none focus:ring-2 focus:ring-green-500"
-            >
-              Comentar
-            </button>
+            <div className="flex justify-end mt-3">
+              <button
+                type="submit"
+                className="btn btn-primary"
+                disabled={!newComment.trim()}
+              >
+                Publicar comentario
+              </button>
+            </div>
           </form>
 
-          <div className="space-y-3">
-            {comments.map((comment) => (
-              <div key={comment.id} className="border-b border-gray-200 pb-3">
-                <div className="flex items-center mb-2">
-                  <div className="w-8 h-8 bg-blue-500 rounded-full flex items-center justify-center text-white text-sm font-bold mr-2">
-                    {comment.author.username.charAt(0).toUpperCase()}
-                  </div>
-                  <span className="font-semibold">{comment.author.username}</span>
-                </div>
-                <p className="text-gray-700">{comment.content}</p>
-                <p className="text-gray-400 text-xs mt-1">
-                  {new Date(comment.created_at).toLocaleDateString()}
+          {/* Lista de comentarios */}
+          <div className="comments-list">
+            {isLoading ? (
+              <div className="loading">
+                <div>Cargando comentarios...</div>
+              </div>
+            ) : comments.length === 0 ? (
+              <div className="empty-comments">
+                <div className="empty-comments-icon">💬</div>
+                <p className="empty-comments-text">
+                  Sé el primero en comentar
                 </p>
               </div>
-            ))}
+            ) : (
+              comments.map((comment) => (
+                <div key={comment.id} className="comment">
+                  <div className="comment-header">
+                    <div 
+                      className="comment-avatar"
+                      style={{ background: getAvatarColor(comment.author.username) }}
+                    >
+                      {comment.author.username.charAt(0).toUpperCase()}
+                    </div>
+                    <span className="comment-author">{comment.author.username}</span>
+                    <span className="comment-date">{formatDate(comment.created_at)}</span>
+                  </div>
+                  <div className="comment-content">
+                    {comment.content}
+                  </div>
+                </div>
+              ))
+            )}
           </div>
         </div>
       )}

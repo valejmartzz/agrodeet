@@ -9,8 +9,7 @@ const Feed = () => {
 
   const fetchPosts = async () => {
     try {
-      const token = localStorage.getItem('token');
-      const response = await postsAPI.getPosts(token);
+      const response = await postsAPI.getPosts();
       setPosts(response.data);
     } catch (error) {
       setError('Error al cargar los posts');
@@ -26,29 +25,31 @@ const Feed = () => {
 
   if (loading) {
     return (
-      <div className="flex justify-center items-center h-64">
-        <div className="text-lg">Cargando posts...</div>
+      <div className="loading">
+        <div>Cargando posts...</div>
       </div>
     );
   }
 
   if (error) {
     return (
-      <div className="bg-red-100 border border-red-400 text-red-700 px-4 py-3 rounded">
+      <div className="alert alert-error">
         {error}
       </div>
     );
   }
 
   return (
-    <div className="max-w-2xl mx-auto">
-      <h1 className="text-3xl font-bold text-gray-800 mb-8">Feed de AgroDeet</h1>
+    <div className="container-sm">
+      <h1 className="form-title mb-8">Feed de AgroDeet</h1>
       
       {posts.length === 0 ? (
-        <div className="text-center py-12">
-          <div className="text-6xl mb-4">🌱</div>
-          <h2 className="text-2xl font-semibold text-gray-600 mb-4">No hay posts aún</h2>
-          <p className="text-gray-500">Sé el primero en compartir un tip de agricultura urbana</p>
+        <div className="empty-state">
+          <div className="empty-state-icon">🌱</div>
+          <h2 className="empty-state-title">No hay posts aún</h2>
+          <p className="empty-state-description">
+            Sé el primero en compartir un tip de agricultura urbana
+          </p>
         </div>
       ) : (
         <div>
